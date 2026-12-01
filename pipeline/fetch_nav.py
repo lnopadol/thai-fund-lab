@@ -15,15 +15,18 @@ while dt.date(y,m,1)<weekly_from:
 d=weekly_from+dt.timedelta(days=(4-weekly_from.weekday())%7)
 while d<=end: targets.append(d); d+=dt.timedelta(days=7)
 from concurrent.futures import ThreadPoolExecutor
+REFRESH=set(targets[-2:])  # recent snapshots may be partial (NAV is published with a lag): always re-fetch
 def one(t):
     f=f"{OUT}/{t.isoformat()}.json"
-    if os.path.exists(f): return
+    old=json.load(open(f)) if os.path.exists(f) else None
+    if old and t not in REFRESH: return
     got=None
     for back in range(4):
         day=t-dt.timedelta(days=back)
         items=get_all("daily-info/nav",start_nav_date=day.isoformat(),end_nav_date=day.isoformat())
         if len(items)>200: got=(day,items); break
     rows=[[i["proj_id"],i["fund_class_name"],i["last_val"],i.get("net_asset")] for i in (got[1] if got else []) if i.get("last_val")]
+    if old and len(old["rows"])>=len(rows): return
     json.dump({"date":got[0].isoformat() if got else None,"rows":rows},open(f,"w"))
     print(t,got[0] if got else None,len(rows),flush=True)
 paused=False
