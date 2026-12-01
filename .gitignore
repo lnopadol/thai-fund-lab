@@ -1,0 +1,7 @@
+pipeline/raw/
+pipeline/*.log
+__pycache__/
+site/
+qa/
+pipeline/run_local.sh
+SPEC.md

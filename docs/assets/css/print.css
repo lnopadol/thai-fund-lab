@@ -1,0 +1,33 @@
+@page{size:A4;margin:14mm 13mm}
+html,body{background:#fff!important;color:#111!important;font-size:10pt}
+body>*:not(#print-plan){display:none!important}
+#print-plan{display:block!important;font-family:'General Sans',system-ui,sans-serif;line-height:1.4;color:#111}
+.pp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f5c4a;padding-bottom:3mm;margin-bottom:4mm}
+.pp-brand{font-size:9pt;color:#1f5c4a;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.pp-head h1{font-family:'Zodiak',Georgia,serif;font-weight:400;font-size:20pt;margin:0}
+.pp-meta{font-size:8.5pt;color:#555;text-align:right}
+.pp-amount{font-size:10.5pt;margin-bottom:3mm}
+.pp-table{width:100%;border-collapse:collapse;font-size:8.5pt;margin-bottom:4mm}
+.pp-table th{font-weight:600;text-align:left;border-bottom:1px solid #999;padding:1.5mm 1.5mm;color:#444;font-size:8pt}
+.pp-table td{border-bottom:1px solid #ddd;padding:1.5mm;vertical-align:top}
+.pp-table .r{text-align:right;white-space:nowrap}
+.pp-table tr{break-inside:avoid}
+.pp-total td{border-top:1.5px solid #111;border-bottom:0;font-weight:600}
+.pp-sub{color:#666;font-size:8pt}
+.pp-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:2mm;margin-bottom:4mm;break-inside:avoid}
+.pp-metrics div{border:1px solid #ccc;border-radius:2mm;padding:2mm 3mm}
+.pp-metrics span{display:block;font-size:8pt;color:#555}
+.pp-metrics b{display:block;font-size:13pt;font-weight:600}
+.pp-metrics small{display:block;font-size:7.5pt;color:#666}
+.pp-two{display:grid;grid-template-columns:1.7fr 1fr;gap:4mm;margin-bottom:4mm;break-inside:avoid;align-items:start}
+.pp-fig{margin:0}
+.pp-fig figcaption{font-size:8.5pt;font-weight:600;margin-bottom:1mm}
+.pp-fig img{display:block;max-width:100%;width:auto;height:auto;max-height:50mm;border:1px solid #ddd;border-radius:2mm}
+#print-plan h2{font-size:10pt;font-weight:600;margin:0 0 1.5mm}
+.pp-scen p{font-size:8.5pt;margin:0 0 2mm}
+.pp-hints{break-inside:avoid;margin-bottom:4mm}
+.pp-hints ul{margin:0;padding-left:5mm;font-size:8.5pt}
+.pp-hints li{margin-bottom:1mm}
+.pp-notes{break-inside:avoid;margin-bottom:4mm}
+.pp-notes-box{border:1px solid #bbb;border-radius:2mm;padding:3mm;min-height:14mm;font-size:9pt;white-space:normal}
+.pp-foot{font-size:7.5pt;color:#555;border-top:1px solid #ccc;padding-top:2mm}

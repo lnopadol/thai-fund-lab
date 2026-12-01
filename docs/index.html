@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fund Lab — practise building a mix of Thai mutual funds</title>
+<meta name="description" content="A calm practice pad for beginners: pick Thai mutual funds, set weights, and see how risk and return change. Education only, not advice.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5c4a'/%3E%3Cpath d='M9 22l5-6 4 3 5-8' stroke='%23f6f3ec' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/GeneralSans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/print.css" media="print">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M9 22l5-6 4 3 5-8" stroke="var(--color-bg)" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <div>
+        <span class="brand-name">Fund Lab</span>
+        <span class="brand-tag">A practice pad for mixing Thai mutual funds</span>
+      </div>
+    </div>
+    <nav class="header-actions" aria-label="Export your plan">
+      <button class="btn btn-ghost" id="btn-share" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Share link</span></button>
+      <button class="btn btn-ghost" id="btn-csv" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSV</span></button>
+      <button class="btn btn-primary" id="btn-print" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Save plan as PDF</span></button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <section class="intro" aria-labelledby="intro-title">
+    <h1 id="intro-title">Build a mix of funds, and see what it does to your risk.</h1>
+    <p class="lede">Type the codes of funds you are considering, decide how much goes into each, and Fund Lab shows how the whole mix behaves. The goal is simple: <strong>more return for each unit of risk</strong> — usually by spreading money across funds that don't move together, and by keeping fees low.</p>
+    <ol class="steps" aria-label="How it works">
+      <li><span class="step-n">1</span><span><strong>Add funds</strong> you are curious about (up to 12).</span></li>
+      <li><span class="step-n">2</span><span><strong>Set weights</strong> so they add up to 100%.</span></li>
+      <li><span class="step-n">3</span><span><strong>Read the results</strong> and the hints, then save your plan.</span></li>
+    </ol>
+    <p class="data-badge" id="data-badge"></p>
+  </section>
+
+  <div class="layout">
+    <!-- LEFT: builder -->
+    <div class="col-build">
+      <section class="panel" id="panel-search" aria-labelledby="search-title">
+        <div class="panel-head">
+          <h2 id="search-title"><span class="step-n sm">1</span> Find funds</h2>
+          <span class="count-pill" id="fund-count">0 / 12</span>
+        </div>
+        <div class="search-box" role="combobox" aria-haspopup="listbox" aria-owns="search-results" aria-expanded="false" id="search-combo">
+          <svg aria-hidden="true" class="search-icon" viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Fund code, name or AMC — e.g. K-SET50, SCBNDQ, กรุงศรี" aria-label="Search funds by code, name or fund company" aria-autocomplete="list" aria-controls="search-results" disabled>
+        </div>
+        <div class="filters">
+          <label class="field-inline"><span>Type</span>
+            <select id="f-type"><option value="">All types</option><option>Equity</option><option>Mixed</option><option>Fixed income</option><option>Money market</option><option>Alternative</option><option>Other</option></select>
+          </label>
+          <label class="field-inline"><span>Risk level</span>
+            <select id="f-risk"><option value="">Any</option><option value="1-3">1–3 (lower)</option><option value="4-5">4–5 (middle)</option><option value="6-7">6–7 (high)</option><option value="8">8 (very high)</option></select>
+          </label>
+          <label class="field-inline"><span>Tax</span>
+            <select id="f-tax"><option value="">Any</option><option>SSF</option><option>RMF</option><option>Thai ESG</option></select>
+          </label>
+        </div>
+        <ul id="search-results" class="results" role="listbox" aria-label="Matching funds" hidden></ul>
+        <p class="search-status" id="search-status" aria-live="polite">Loading the fund list…</p>
+      </section>
+
+      <section class="panel" id="panel-mix" aria-labelledby="mix-title">
+        <div class="panel-head">
+          <h2 id="mix-title"><span class="step-n sm">2</span> Your mix</h2>
+          <div class="mix-tools">
+            <button class="btn btn-sm" id="btn-equal" type="button">Equal weights</button>
+            <button class="btn btn-sm" id="btn-normalize" type="button">Make it 100%</button>
+          </div>
+        </div>
+        <label class="amount-field">
+          <span class="amount-label">Amount to invest <button class="info" type="button" data-info="amount" aria-label="About the amount">i</button></span>
+          <span class="amount-input"><span aria-hidden="true">฿</span><input id="amount" type="text" inputmode="numeric" value="100,000" aria-label="Amount to invest in Thai baht"></span>
+        </label>
+        <div id="mix-list" class="mix-list"></div>
+        <div class="total-row" id="total-row">
+          <span>Total</span><strong id="total-pct">0%</strong>
+          <span class="total-note" id="total-note"></span>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-notes" aria-labelledby="notes-title">
+        <div class="panel-head"><h2 id="notes-title">Your notes</h2></div>
+        <label class="sr-only" for="notes">Notes for your plan</label>
+        <textarea id="notes" rows="4" maxlength="1500" placeholder="Why did you pick these funds? What would make you change the plan? These notes are saved in your browser and printed on your plan."></textarea>
+      </section>
+    </div>
+
+    <!-- RIGHT: results -->
+    <div class="col-results">
+      <section class="panel" id="panel-results" aria-labelledby="results-title">
+        <div class="panel-head">
+          <h2 id="results-title"><span class="step-n sm">3</span> How your mix behaves</h2>
+          <label class="field-inline compact"><span>Return based on <button class="info" type="button" data-info="retsource" aria-label="About the return source">i</button></span>
+            <select id="ret-source">
+              <option value="h3">Price history, last 3 years</option>
+              <option value="f1">Factsheet, 1 year</option>
+              <option value="f3">Factsheet, 3 years (per year)</option>
+              <option value="f5">Factsheet, 5 years (per year)</option>
+            </select>
+          </label>
+        </div>
+        <div id="results-empty" class="empty">
+          <svg aria-hidden="true" viewBox="0 0 120 80" width="120" height="80"><path d="M10 70h100" stroke="currentColor" stroke-width="2"/><path d="M18 58l18-14 16 8 20-22 18 10 16-20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/></svg>
+          <p><strong>Add at least one fund to begin.</strong><br>Try two or three different kinds — for example a Thai stock fund, a global stock fund and a bond fund — to see what mixing does.</p>
+        </div>
+        <div id="results" hidden>
+          <div class="kpis" id="kpis"></div>
+          <div class="hints" id="hints" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-growth" aria-labelledby="growth-title" hidden>
+        <div class="panel-head">
+          <h2 id="growth-title">Growth of ฿100 <button class="info" type="button" data-info="growth" aria-label="About this chart">i</button></h2>
+          <label class="switch"><input type="checkbox" id="show-fund-lines"><span>Show each fund</span></label>
+        </div>
+        <p class="chart-note" id="growth-note"></p>
+        <div class="chart-box tall"><canvas id="chart-growth" aria-label="Line chart of how 100 baht would have grown"></canvas></div>
+      </section>
+
+      <section class="panel" id="panel-scen" aria-labelledby="scen-title" hidden>
+        <div class="panel-head"><h2 id="scen-title">What would have happened <button class="info" type="button" data-info="scenarios" aria-label="About scenarios">i</button></h2></div>
+        <div class="scenarios" id="scenarios"></div>
+      </section>
+
+      <section class="panel" id="panel-scatter" aria-labelledby="scatter-title" hidden>
+        <div class="panel-head">
+          <h2 id="scatter-title">Risk vs return <button class="info" type="button" data-info="scatter" aria-label="About this chart">i</button></h2>
+          <button class="btn btn-sm btn-accent" id="btn-better" type="button">Show a better mix</button>
+        </div>
+        <p class="chart-note">Each dot is a fund. The dark ring is your mix. Up is more return, left is less risk — so up-and-left is better.</p>
+        <div class="chart-box tall"><canvas id="chart-scatter" aria-label="Scatter chart of risk against return"></canvas></div>
+        <div id="proposal" class="proposal" hidden></div>
+      </section>
+
+      <section class="panel" id="panel-corr" aria-labelledby="corr-title" hidden>
+        <div class="panel-head"><h2 id="corr-title">Do your funds move together? <button class="info" type="button" data-info="corr" aria-label="About correlation">i</button></h2></div>
+        <p class="chart-note">Correlation from weekly price changes over the last 3 years. <span class="lg lg-hi">Close to 1</span> = they rise and fall together. <span class="lg lg-lo">Near 0 or below</span> = they help balance each other.</p>
+        <div class="heatmap-wrap" id="heatmap"></div>
+      </section>
+
+      <section class="panel" id="panel-facts" aria-labelledby="facts-title" hidden>
+        <div class="panel-head"><h2 id="facts-title">Fund facts</h2></div>
+        <p class="chart-note">Facts from each fund's latest factsheet. Tap a card to see more.</p>
+        <div class="fund-cards" id="fund-cards"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>For learning only — this is not investment advice.</strong> Past performance does not guarantee future results. Fund Lab does not recommend any fund; a "better mix" is a mathematical example based on past data, which may not repeat. Read each fund's prospectus and consider talking to a licensed adviser before investing.</p>
+    <p id="footer-asof">Data: SEC Thailand Open API.</p>
+    <p>Your plan is kept only in this browser (and in any link you choose to share). Nothing is sent to a server.</p>
+  </div>
+</footer>
+
+<!-- print-only plan -->
+<section id="print-plan" class="print-plan" aria-hidden="true"></section>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="popover" class="popover" role="dialog" aria-modal="false" hidden><div class="popover-body" id="popover-body"></div><button class="popover-close" type="button" aria-label="Close explanation">×</button></div>
+<div id="share-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden>
+  <div class="modal-card">
+    <h2 id="share-title">Share your plan</h2>
+    <p>Anyone with this link sees the same funds, weights, amount and notes. Nothing is stored online — the plan lives inside the link itself.</p>
+    <div class="share-row"><input id="share-url" type="text" readonly aria-label="Share link"><button class="btn btn-primary" id="share-copy" type="button">Copy</button></div>
+    <div class="modal-actions"><button class="btn" id="share-close" type="button">Done</button></div>
+  </div>
+</div>
+
+<script src="assets/vendor/chart.umd.min.js"></script>
+<script src="assets/js/math.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
