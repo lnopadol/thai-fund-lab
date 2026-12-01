@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fund Lab — practise building a mix of Thai mutual funds</title>
 <meta name="description" content="A calm practice pad for beginners: pick Thai mutual funds, set weights, and see how risk and return change. Education only, not advice.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5c4a'/%3E%3Cpath d='M9 22l5-6 4 3 5-8' stroke='%23f6f3ec' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23222222'/%3E%3Cpath d='M9 22l5-6 4 3 5-8' stroke='%23F9E88C' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/GeneralSans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/style.css">
 <link rel="stylesheet" href="assets/css/print.css" media="print">
@@ -16,7 +16,7 @@
 <header class="site-header">
   <div class="wrap header-inner">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M9 22l5-6 4 3 5-8" stroke="var(--color-bg)" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" fill="currentColor"/><path d="M9 22l5-6 4 3 5-8" stroke="#F9E88C" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <div>
         <span class="brand-name">Fund Lab</span>
         <span class="brand-tag">A practice pad for mixing Thai mutual funds</span>
@@ -30,19 +30,19 @@
   </div>
 </header>
 
-<main id="main" class="wrap">
-  <section class="intro" aria-labelledby="intro-title">
+<main id="main">
+  <section class="hero" aria-labelledby="intro-title"><div class="wrap"><div class="intro">
     <h1 id="intro-title">Build a mix of funds, and see what it does to your risk.</h1>
     <p class="lede">Type the codes of funds you are considering, decide how much goes into each, and Fund Lab shows how the whole mix behaves. The goal is simple: <strong>more return for each unit of risk</strong> — usually by spreading money across funds that don't move together, and by keeping fees low.</p>
     <ol class="steps" aria-label="How it works">
       <li><span class="step-n">1</span><span><strong>Add funds</strong> you are curious about (up to 12).</span></li>
-      <li><span class="step-n">2</span><span><strong>Set weights</strong> so they add up to 100%.</span></li>
+      <li><span class="step-n">2</span><span><strong>Set weights</strong> so they add up to 100%. Switch a fund off to see the difference it makes.</span></li>
       <li><span class="step-n">3</span><span><strong>Read the results</strong> and the hints, then save your plan.</span></li>
     </ol>
     <p class="data-badge" id="data-badge"></p>
-  </section>
+  </div></div></section>
 
-  <div class="layout">
+  <div class="wrap"><div class="layout">
     <!-- LEFT: builder -->
     <div class="col-build">
       <section class="panel" id="panel-search" aria-labelledby="search-title">
@@ -82,6 +82,7 @@
           <span class="amount-input"><span aria-hidden="true">฿</span><input id="amount" type="text" inputmode="numeric" value="100,000" aria-label="Amount to invest in Thai baht"></span>
         </label>
         <div id="mix-list" class="mix-list"></div>
+        <div id="off-note" class="off-note" role="status" aria-live="polite" hidden></div>
         <div class="total-row" id="total-row">
           <span>Total</span><strong id="total-pct">0%</strong>
           <span class="total-note" id="total-note"></span>
@@ -155,7 +156,7 @@
         <div class="fund-cards" id="fund-cards"></div>
       </section>
     </div>
-  </div>
+  </div></div>
 </main>
 
 <footer class="site-footer">

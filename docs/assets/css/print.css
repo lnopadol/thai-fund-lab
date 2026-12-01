@@ -2,8 +2,8 @@
 html,body{background:#fff!important;color:#111!important;font-size:10pt}
 body>*:not(#print-plan){display:none!important}
 #print-plan{display:block!important;font-family:'General Sans',system-ui,sans-serif;line-height:1.4;color:#111}
-.pp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f5c4a;padding-bottom:3mm;margin-bottom:4mm}
-.pp-brand{font-size:9pt;color:#1f5c4a;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.pp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #222;padding-bottom:3mm;margin-bottom:4mm}
+.pp-brand{font-size:9pt;color:#222;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 .pp-head h1{font-family:'Zodiak',Georgia,serif;font-weight:400;font-size:20pt;margin:0}
 .pp-meta{font-size:8.5pt;color:#555;text-align:right}
 .pp-amount{font-size:10.5pt;margin-bottom:3mm}
@@ -31,3 +31,5 @@ body>*:not(#print-plan){display:none!important}
 .pp-notes{break-inside:avoid;margin-bottom:4mm}
 .pp-notes-box{border:1px solid #bbb;border-radius:2mm;padding:3mm;min-height:14mm;font-size:9pt;white-space:normal}
 .pp-foot{font-size:7.5pt;color:#555;border-top:1px solid #ccc;padding-top:2mm}
+.pp-off{font-size:9pt;margin:-1mm 0 3mm;padding:2mm 3mm;border:1px dashed #888}
+.pp-was{display:block;font-style:normal;font-size:7.5pt;color:#555}

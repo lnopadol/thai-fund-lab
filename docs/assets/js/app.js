@@ -5,7 +5,8 @@
   const MAX_FUNDS = 12;
   const RF = 0.015; // Thai risk-free assumption
   const STORE_KEY = 'fundlab.plan.v1';
-  const COLORS = ['#1f5c4a', '#c0622e', '#3f6fa8', '#b08a1e', '#8a4f9e', '#2f8c8c', '#a43c4e', '#6b7d2e', '#5a5fb8', '#9a6b4a', '#3d8a5d', '#c04f86'];
+  const COLORS = ['#2F6690', '#D1603D', '#3F8F4E', '#B88700', '#5468B8', '#B5477A', '#1F8A80', '#9A5B34', '#7B52A8', '#6B8E23', '#1D3F6E', '#4A4A4A'];
+  const colorOf = id => { const k = state.funds.indexOf(id); return COLORS[(k < 0 ? 0 : k) % COLORS.length]; };
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13,8 +14,10 @@
   /* ---------------- state ---------------- */
   let INDEX = null; let BYID = new Map(); let BYCODE = new Map();
   const HIST = new Map(); // id -> prepared hist | 'loading' | 'missing'
-  const state = { funds: [], w: {}, amount: 100000, notes: '', src: 'h3', cap: true, touched: false, lines: false };
-  let lastCalc = null; let proposal = null;
+  const state = { funds: [], w: {}, off: {}, amount: 100000, notes: '', src: 'h3', cap: true, touched: false, lines: false };
+  let lastCalc = null; let lastAll = null; let proposal = null;
+  const isOn = id => !state.off[id];
+  const onIds = () => state.funds.filter(isOn);
   let charts = { growth: null, scatter: null };
 
   /* ---------------- formatting ---------------- */
@@ -161,7 +164,7 @@
     await loadHist(id); renderAll();
   }
   function removeFund(id) {
-    state.funds = state.funds.filter(x => x !== id); delete state.w[id];
+    state.funds = state.funds.filter(x => x !== id); delete state.w[id]; delete state.off[id];
     if (!state.touched) equalWeights();
     proposal = null; renderMix(); renderAll(); save();
   }
@@ -174,19 +177,27 @@
     if (!state.funds.length) { box.innerHTML = '<div class="mix-empty">No funds yet. Search above and add two or more funds to compare.</div>'; updateTotals(); return; }
     box.innerHTML = state.funds.map((id, i) => {
       const f = BYID.get(id) || { code: id, name_en: 'Unknown fund (not in the current list)' };
-      const c = COLORS[i % COLORS.length]; const w = state.w[id] || 0;
-      return `<div class="mix-row" data-id="${esc(id)}">
+      const c = COLORS[i % COLORS.length]; const w = state.w[id] || 0; const on = isOn(id); const dis = on ? '' : 'disabled';
+      return `<div class="mix-row${on ? '' : ' is-off'}" data-id="${esc(id)}">
         <span class="mix-swatch" style="background:${c}"></span>
         <div class="mix-id"><button class="mix-code" type="button" data-goto="${esc(id)}" title="See fund facts">${esc(f.code)}</button>
           <div class="mix-name">${esc(f.name_en || f.name_th || '')}</div></div>
-        <div class="mix-right">${riskBadge(f.risk)}<button class="icon-btn" type="button" data-remove="${esc(id)}" aria-label="Remove ${esc(f.code)}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
+        <div class="mix-right">${riskBadge(f.risk)}<label class="tgl" title="${on ? 'Switch off to see your mix without this fund' : 'Switch back on'}"><input type="checkbox" role="switch" data-on="${esc(id)}" ${on ? 'checked' : ''} aria-label="Include ${esc(f.code)} in the results"><span class="tgl-track" aria-hidden="true"></span><span class="tgl-txt" aria-hidden="true">${on ? 'On' : 'Off'}</span></label><button class="icon-btn" type="button" data-remove="${esc(id)}" aria-label="Remove ${esc(f.code)}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
         <div class="mix-ctrl">
-          <input type="range" min="0" max="100" step="1" value="${w}" data-w="${esc(id)}" aria-label="Weight of ${esc(f.code)}" style="--c:${c};--fill:${w}%">
-          <span class="pct-input"><input type="number" min="0" max="100" step="0.1" value="${w}" data-wn="${esc(id)}" aria-label="Weight of ${esc(f.code)} in percent"><span aria-hidden="true">%</span></span>
-          <span class="mix-baht" data-baht="${esc(id)}">${fmtBaht(state.amount * w / 100)}</span>
+          <input type="range" min="0" max="100" step="1" value="${w}" data-w="${esc(id)}" ${dis} aria-label="Weight of ${esc(f.code)}" style="--c:${c};--fill:${w}%">
+          <span class="pct-input"><input type="number" min="0" max="100" step="0.1" value="${w}" data-wn="${esc(id)}" ${dis} aria-label="Weight of ${esc(f.code)} in percent"><span aria-hidden="true">%</span></span>
+          <span class="mix-baht" data-baht="${esc(id)}">${on ? fmtBaht(state.amount * w / 100) : 'switched off'}</span>
         </div></div>`;
     }).join('');
-    updateTotals();
+    updateTotals(); renderOffNote();
+  }
+  function renderOffNote() {
+    const box = $('#off-note'); const off = state.funds.filter(id => !isOn(id));
+    if (!off.length) { box.hidden = true; box.innerHTML = ''; return; }
+    const codes = off.map(id => esc((BYID.get(id) || { code: id }).code));
+    const nOn = state.funds.length - off.length;
+    box.hidden = false;
+    box.innerHTML = `<span>${nOn ? `<b>${off.length} fund${off.length > 1 ? 's' : ''} switched off</b> (${codes.join(', ')}); the other${nOn > 1 ? 's are' : ' is'} scaled up to fill 100% in the results.` : '<b>All funds are switched off.</b> Turn at least one on to see results.'}</span><button class="btn btn-sm" id="btn-allon" type="button">Turn all on</button>`;
   }
   function updateTotals() {
     const tot = totalW(); const row = $('#total-row');
@@ -200,7 +211,7 @@
     const r = $(`input[data-w="${CSS.escape(id)}"]`), n = $(`input[data-wn="${CSS.escape(id)}"]`), b = $(`[data-baht="${CSS.escape(id)}"]`);
     if (r && document.activeElement !== r) r.value = w; if (r) r.style.setProperty('--fill', Math.min(100, w) + '%');
     if (n && document.activeElement !== n) n.value = w;
-    if (b) b.textContent = fmtBaht(state.amount * w / 100);
+    if (b) b.textContent = isOn(id) ? fmtBaht(state.amount * w / 100) : 'switched off';
   }
 
   /* ---------------- calculation ---------------- */
@@ -220,11 +231,12 @@
     return { v: null, how: 'none' };
   }
 
-  function calc() {
-    const ids = state.funds.slice(); const n = ids.length; if (!n) return null;
+  function calc(idsIn) {
+    const ids = (idsIn || state.funds).slice(); const n = ids.length; if (!n) return null;
     const funds = ids.map(id => BYID.get(id) || { id, code: id, fees: {} });
     const Hs = ids.map(getH);
-    const tot = totalW(); const w = ids.map(id => tot > 0 ? (state.w[id] || 0) / tot : 1 / n);
+    const tot = Math.round(ids.reduce((s, id) => s + (+state.w[id] || 0), 0) * 10) / 10; const w = ids.map(id => tot > 0 ? (state.w[id] || 0) / tot : 1 / n);
+    const col = ids.map(colorOf);
     const endT = Math.max(...Hs.filter(Boolean).map(h => h.end), INDEX && INDEX.nav_as_of ? M.parseISO(INDEX.nav_as_of) : 0) || Date.now();
     const rets = funds.map((f, i) => fundReturn(f, Hs[i], state.src));
     const vols = funds.map((f, i) => fundVol(f, Hs[i]));
@@ -274,7 +286,7 @@
       let worst = 0, best = 0; fr.forEach((x, i) => { if (x < fr[worst]) worst = i; if (x > fr[best]) best = i; });
       return { ...sc, ok: true, r, fr, worst, best };
     });
-    return { ids, funds, Hs, w, wRaw, excl, mu, sig, rets, vols, C: cm.C, corrEst: cm.est, corrN: cm.N, S, pRet, pVol, avgVol, sharpe, enb, ter, pTer, path, mdd, noH, limiter, scen, endT, tot };
+    return { col, totAll: totalW(), ids, funds, Hs, w, wRaw, excl, mu, sig, rets, vols, C: cm.C, corrEst: cm.est, corrN: cm.N, S, pRet, pVol, avgVol, sharpe, enb, ter, pTer, path, mdd, noH, limiter, scen, endT, tot };
   }
 
   /* ---------------- rendering: results ---------------- */
@@ -284,29 +296,49 @@
     const has = state.funds.length > 0;
     $('#results-empty').hidden = has; $('#results').hidden = !has;
     ['#panel-growth', '#panel-scen', '#panel-scatter', '#panel-corr', '#panel-facts'].forEach(s => $(s).hidden = !has);
-    if (!has) { lastCalc = null; destroyCharts(); $('#proposal').hidden = true; return; }
+    if (!has) { lastCalc = lastAll = null; destroyCharts(); $('#proposal').hidden = true; return; }
     const loading = state.funds.some(id => HIST.get(id) === 'loading' || !HIST.has(id));
-    const c = calc(); lastCalc = c;
-    renderKPIs(c, loading); renderHints(c); renderGrowth(c); renderScen(c); renderScatter(c); renderHeatmap(c); renderCards(c);
+    const on = onIds(); const anyOff = on.length < state.funds.length;
+    const cAll = calc(state.funds); lastAll = cAll;
+    const c = on.length ? (anyOff ? calc(on) : cAll) : null; lastCalc = c;
+    renderCards(cAll);
+    if (!c) {
+      ['#panel-growth', '#panel-scen', '#panel-scatter', '#panel-corr'].forEach(s => $(s).hidden = true);
+      $('#kpis').innerHTML = '<p class="small muted" style="grid-column:1/-1">All your funds are switched off. Turn at least one back on in <b>Your mix</b> to see results.</p>'; $('#hints').innerHTML = ''; $('#proposal').hidden = true; proposal = null; return;
+    }
+    renderKPIs(c, loading, anyOff ? cAll : null); renderHints(c); renderGrowth(c, anyOff ? cAll : null); renderScen(c); renderScatter(c, anyOff ? cAll : null); renderHeatmap(c);
     renderProposal();
   }
-  function renderKPIs(c, loading) {
+  // small "was … with all funds" line under a metric; better = 'up' | 'down'
+  function delta(cur, base, fmt, better, tol) {
+    if (cur == null || base == null || !isFinite(cur) || !isFinite(base)) return '';
+    const d = cur - base; const same = Math.abs(d) < (tol || 1e-4);
+    const good = same ? '' : ((d > 0) === (better === 'up') ? 'd-good' : 'd-bad');
+    const arrow = same ? '=' : d > 0 ? '▲' : '▼';
+    return `<div class="kpi-delta ${good}"><span aria-hidden="true">${arrow}</span> ${same ? 'Same as' : 'was ' + fmt(base)} with all funds${same ? '' : `<span class="sr-only"> (${good === 'd-good' ? 'better' : 'worse'})</span>`}</div>`;
+  }
+  function renderKPIs(c, loading, base) {
     const A = state.amount;
+    const B = base && base.excl.length < base.ids.length ? base : null;
+    const D = (k, fmt, better, tol) => B ? delta(k(c), k(B), fmt, better, tol) : '';
+    const offN = state.funds.length - c.ids.length;
     if (c.excl.length === c.ids.length) { $('#kpis').innerHTML = `<p class="small muted" style="grid-column:1/-1">${loading ? 'Loading price history…' : 'None of these funds has past performance figures yet, so risk and return can\'t be estimated. Add an older fund to compare.'}</p>`; return; }
     const fallback = c.rets.filter(r => r.how !== 'history 3y' && state.src === 'h3').length;
     const srcLabel = { h3: 'from 3 years of prices', f1: 'factsheet 1-year', f3: 'factsheet 3-year', f5: 'factsheet 5-year' }[state.src];
     const k = [];
-    k.push(`<div class="kpi"><div class="kpi-label">Expected return ${infoBtn('ret', 'expected return')}</div><div class="kpi-value ${cls(c.pRet)}">${fmtPct(c.pRet * 100, 1)} <small>/ year</small></div><div class="kpi-sub">Past average, ${srcLabel}${fallback ? ` (${fallback} fund${fallback > 1 ? 's' : ''} use factsheet)` : ''} · ≈ ${fmtBaht(A * c.pRet)} a year</div></div>`);
-    k.push(`<div class="kpi"><div class="kpi-label">Risk (volatility) ${infoBtn('vol', 'volatility')}</div><div class="kpi-value">±${fmtPct(c.pVol * 100, 1)} <small>/ year</small></div><div class="kpi-sub">A typical year could swing about ±${fmtBaht(A * c.pVol)}</div></div>`);
-    k.push(`<div class="kpi"><div class="kpi-label">Return per unit of risk ${infoBtn('sharpe', 'return per unit of risk')}</div><div class="kpi-value">${fmtNum(c.sharpe, 2)}</div><div class="kpi-sub">Sharpe ratio, assumes 1.5% risk-free rate</div></div>`);
-    k.push(`<div class="kpi"><div class="kpi-label">Worst past fall ${infoBtn('mdd', 'maximum drawdown')}</div><div class="kpi-value ${c.mdd ? 'neg' : ''}">${c.mdd ? fmtPct(c.mdd.mdd * 100, 1) : '—'}</div><div class="kpi-sub">${c.mdd ? `≈ ${fmtBaht(A * c.mdd.mdd)} · ${fmtMonth(c.mdd.from)} → ${fmtMonth(c.mdd.to)}` : 'Needs price history'}</div></div>`);
-    k.push(`<div class="kpi"><div class="kpi-label">Diversification benefit ${infoBtn('div', 'diversification benefit')}</div><div class="kpi-value ${c.avgVol - c.pVol > 0.0005 ? 'pos' : ''}">${fmtPct((c.avgVol - c.pVol) * 100, 1)}</div><div class="kpi-sub">Risk removed by mixing (avg fund ±${fmtPct(c.avgVol * 100, 1)}) · like ${c.enb.toFixed(1)} equal funds</div></div>`);
-    k.push(`<div class="kpi"><div class="kpi-label">Yearly fees ${infoBtn('fees', 'yearly fees')}</div><div class="kpi-value">${c.pTer != null ? fmtPct(c.pTer * 100, 2) : '—'}</div><div class="kpi-sub">${c.pTer != null ? `≈ ${fmtBaht(A * c.pTer)} per year · ${fmtBaht(A * (1 - Math.pow(1 - c.pTer, 10)))} over 10 years` : 'No fee data'}</div></div>`);
-    $('#kpis').innerHTML = k.join('') + (loading ? '<p class="small muted" style="grid-column:1/-1">Loading price history…</p>' : '');
+    const P1 = x => fmtPct(x * 100, 1), PV = x => '±' + fmtPct(x * 100, 1), P2 = x => fmtPct(x * 100, 2), N2 = x => fmtNum(x, 2);
+    k.push(`<div class="kpi"><div class="kpi-label">Expected return ${infoBtn('ret', 'expected return')}</div><div class="kpi-value ${cls(c.pRet)}">${fmtPct(c.pRet * 100, 1)} <small>/ year</small></div>${D(x => x.pRet, P1, 'up', 5e-4)}<div class="kpi-sub">Past average, ${srcLabel}${fallback ? ` (${fallback} fund${fallback > 1 ? 's' : ''} use factsheet)` : ''} · ≈ ${fmtBaht(A * c.pRet)} a year</div></div>`);
+    k.push(`<div class="kpi"><div class="kpi-label">Risk (volatility) ${infoBtn('vol', 'volatility')}</div><div class="kpi-value">±${fmtPct(c.pVol * 100, 1)} <small>/ year</small></div>${D(x => x.pVol, PV, 'down', 5e-4)}<div class="kpi-sub">A typical year could swing about ±${fmtBaht(A * c.pVol)}</div></div>`);
+    k.push(`<div class="kpi"><div class="kpi-label">Return per unit of risk ${infoBtn('sharpe', 'return per unit of risk')}</div><div class="kpi-value">${fmtNum(c.sharpe, 2)}</div>${D(x => x.sharpe, N2, 'up', 5e-3)}<div class="kpi-sub">Sharpe ratio, assumes 1.5% risk-free rate</div></div>`);
+    k.push(`<div class="kpi"><div class="kpi-label">Worst past fall ${infoBtn('mdd', 'maximum drawdown')}</div><div class="kpi-value ${c.mdd ? 'neg' : ''}">${c.mdd ? fmtPct(c.mdd.mdd * 100, 1) : '—'}</div>${D(x => x.mdd ? x.mdd.mdd : null, P1, 'up', 5e-4)}<div class="kpi-sub">${c.mdd ? `≈ ${fmtBaht(A * c.mdd.mdd)} · ${fmtMonth(c.mdd.from)} → ${fmtMonth(c.mdd.to)}` : 'Needs price history'}</div></div>`);
+    k.push(`<div class="kpi"><div class="kpi-label">Diversification benefit ${infoBtn('div', 'diversification benefit')}</div><div class="kpi-value ${c.avgVol - c.pVol > 0.0005 ? 'pos' : ''}">${fmtPct((c.avgVol - c.pVol) * 100, 1)}</div>${D(x => x.avgVol - x.pVol, P1, 'up', 5e-4)}<div class="kpi-sub">Risk removed by mixing (avg fund ±${fmtPct(c.avgVol * 100, 1)}) · like ${c.enb.toFixed(1)} equal funds</div></div>`);
+    k.push(`<div class="kpi"><div class="kpi-label">Yearly fees ${infoBtn('fees', 'yearly fees')}</div><div class="kpi-value">${c.pTer != null ? fmtPct(c.pTer * 100, 2) : '—'}</div>${D(x => x.pTer, P2, 'down', 5e-5)}<div class="kpi-sub">${c.pTer != null ? `≈ ${fmtBaht(A * c.pTer)} per year · ${fmtBaht(A * (1 - Math.pow(1 - c.pTer, 10)))} over 10 years` : 'No fee data'}</div></div>`);
+    const banner = offN ? `<p class="off-banner"><span><b>Before / after:</b> showing your mix with ${offN} fund${offN > 1 ? 's' : ''} switched off (${state.funds.filter(id => !isOn(id)).map(id => esc((BYID.get(id) || { code: id }).code)).join(', ')}). The small line under each number compares with all funds on — <span class="d-good">green</span> is better, <span class="d-bad">red</span> is worse.</span><button class="btn btn-sm" type="button" data-allon="1">Turn all on</button></p>` : '';
+    $('#kpis').innerHTML = banner + k.join('') + (loading ? '<p class="small muted" style="grid-column:1/-1">Loading price history…</p>' : '');
   }
   function hintsFor(c) {
     const H = []; const code = i => `<b>${esc(c.funds[i].code)}</b>`; const n = c.ids.length;
-    if (Math.abs(c.tot - 100) >= 0.05) H.push(['warn', `Your weights add up to ${c.tot}%, not 100%. The results scale them to 100%; tap <b>Make it 100%</b> to fix the numbers.`]);
+    if (Math.abs(c.totAll - 100) >= 0.05) H.push(['warn', `Your weights add up to ${c.totAll}%, not 100%. The results scale them to 100%; tap <b>Make it 100%</b> to fix the numbers.`]);
     if (n < 3) H.push(['tip', n === 1 ? 'With one fund, everything depends on it. Add two or three funds of different kinds (for example Thai stocks, global stocks and bonds) and watch the risk number.' : 'Two funds is a start. A third fund of a different kind (for example bonds or another region) often lowers risk more.']);
     c.wRaw.forEach((x, i) => { if (x > 0.4 && n > 1) H.push(['warn', `${code(i)} is ${fmtPct(x * 100, 0)} of your money. If one fund is more than 40%, its bad years become your bad years.`]); });
     const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (!c.corrEst[i][j] && c.C[i][j] > 0.85) pairs.push([i, j]);
@@ -343,7 +375,7 @@
     C.defaults.borderColor = cssVar('--color-divider'); C.defaults.animation.duration = 350;
     C.defaults.plugins.tooltip.backgroundColor = '#23261f'; C.defaults.plugins.tooltip.padding = 10; C.defaults.plugins.tooltip.cornerRadius = 6;
   }
-  function renderGrowth(c) {
+  function renderGrowth(c, base) {
     const note = $('#growth-note');
     if (!window.Chart) return;
     if (!c.path) { note.textContent = c.noH.length === c.ids.length ? 'None of these funds has price history yet.' : 'Waiting for price history…'; if (charts.growth) { charts.growth.destroy(); charts.growth = null; } return; }
@@ -351,14 +383,15 @@
     const endV = c.path.v[c.path.v.length - 1];
     const lim = c.limiter != null && c.Hs[c.limiter].start > M.parseISO('2020-01-15') ? ` It starts in ${fmtMonth(c.path.t[0])} because that is when ${esc(c.funds[c.limiter].code)} begins.` : '';
     note.innerHTML = `฿100 in ${fmtMonth(c.path.t[0])} would be about <strong>฿${endV.toFixed(0)}</strong> by ${fmtDate(c.path.t[c.path.t.length - 1])} (${yrs.toFixed(1)} years, before any front-end fee).${lim}${c.noH.length ? ` Excludes ${c.noH.map(i => esc(c.funds[i].code)).join(', ')} (no history); other weights scaled up.` : ''}`;
-    const ds = [{ label: 'Your mix', data: c.path.t.map((t, j) => ({ x: t, y: c.path.v[j] })), borderColor: '#23261f', backgroundColor: 'rgba(31,92,74,.08)', fill: !state.lines, borderWidth: 2.5, pointRadius: 0, tension: .15, order: 0 }];
-    if (state.lines) c.path.idx.forEach((i, k) => ds.push({ label: c.funds[i].code, data: c.path.t.map((t, j) => ({ x: t, y: c.path.each[k][j] })), borderColor: COLORS[i % COLORS.length], borderWidth: 1.25, pointRadius: 0, tension: .15, order: 1 }));
+    const ds = [{ label: 'Your mix', data: c.path.t.map((t, j) => ({ x: t, y: c.path.v[j] })), borderColor: '#222222', backgroundColor: 'rgba(247,229,140,.45)', fill: !state.lines, borderWidth: 2.5, pointRadius: 0, tension: .15, order: 0 }];
+    if (base && base.path && base.path.t[0] === c.path.t[0]) ds.push({ label: 'With all funds on', data: base.path.t.map((t, j) => ({ x: t, y: base.path.v[j] })), borderColor: '#8a8a8a', borderDash: [5, 4], borderWidth: 1.75, pointRadius: 0, tension: .15, fill: false, order: 0.5 });
+    if (state.lines) c.path.idx.forEach((i, k) => ds.push({ label: c.funds[i].code, data: c.path.t.map((t, j) => ({ x: t, y: c.path.each[k][j] })), borderColor: c.col[i], borderWidth: 1.25, pointRadius: 0, tension: .15, order: 1 }));
     const cfg = {
       type: 'line', data: { datasets: ds },
       options: {
         responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, parsing: false, normalized: true,
         scales: { x: { type: 'linear', min: c.path.t[0], max: c.path.t[c.path.t.length - 1], afterBuildTicks: ax => { const t = []; const y0 = new Date(ax.min).getUTCFullYear() + 1, y1 = new Date(ax.max).getUTCFullYear(); const step = (y1 - y0) > 7 ? 2 : 1; for (let y = y0; y <= y1; y += step) t.push({ value: Date.UTC(y, 0, 1) }); ax.ticks = t; }, ticks: { callback: v => new Date(v).getUTCFullYear(), autoSkip: false }, grid: { display: false } }, y: { ticks: { callback: v => '฿' + v } } },
-        plugins: { legend: { display: state.lines, position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true } }, tooltip: { callbacks: { title: it => fmtDate(it[0].parsed.x), label: it => ` ${it.dataset.label}: ฿${it.parsed.y.toFixed(1)}` } } }
+        plugins: { legend: { display: ds.length > 1, position: 'bottom', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true } }, tooltip: { callbacks: { title: it => fmtDate(it[0].parsed.x), label: it => ` ${it.dataset.label}: ฿${it.parsed.y.toFixed(1)}` } } }
       }
     };
     if (charts.growth) charts.growth.destroy();
@@ -375,12 +408,12 @@
   const labelPlugin = {
     id: 'pointLabels',
     afterDatasetsDraw(chart) {
-      const { ctx, chartArea: A } = chart; ctx.save(); ctx.font = "500 11px 'General Sans', system-ui, sans-serif"; ctx.textBaseline = 'middle';
+      const { ctx, chartArea: A } = chart; ctx.save(); ctx.font = "600 11px 'General Sans', system-ui, sans-serif"; ctx.textBaseline = 'middle';
       const boxes = []; const items = [];
       chart.data.datasets.forEach((d, di) => {
         const meta = chart.getDatasetMeta(di); if (meta.hidden) return;
         if (d.type !== 'line') meta.data.forEach(pt => boxes.push({ x1: pt.x - 7, x2: pt.x + 7, y1: pt.y - 7, y2: pt.y + 7 }));
-        if (d._labels) meta.data.forEach((pt, k) => d._labels[k] && items.push({ pt, l: d._labels[k], c: d._labelColor || '#23261f', pri: d._pri || 1 }));
+        if (d._labels) meta.data.forEach((pt, k) => d._labels[k] && items.push({ pt, l: d._labels[k], c: d._labelColor || '#222222', pri: d._pri || 1 }));
       });
       items.sort((a, b) => b.pri - a.pri);
       const hit = r => boxes.some(b => r.x1 < b.x2 && r.x2 > b.x1 && r.y1 < b.y2 && r.y2 > b.y1);
@@ -403,14 +436,16 @@
     return frontierCache.pts;
   }
   const capVal = n => state.cap && n >= 3 ? 0.4 : 1;
-  function renderScatter(c) {
+  function renderScatter(c, base) {
+    if (base === undefined) base = state.funds.length > c.ids.length ? lastAll : null;
     if (!window.Chart) return;
     const fr = getFrontier(c);
     const ds = [];
     if (fr.length) ds.push({ type: 'line', label: capVal(c.ids.length) < 1 ? 'Best possible mixes (max 40% each)' : 'Best possible mixes (frontier)', data: fr.map(p => ({ x: p.vol * 100, y: p.ret * 100 })), borderColor: cssVar('--color-text-faint'), borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: false, tension: .3, order: 3 });
-    { const inc = subset(c).inc; ds.push({ type: 'scatter', label: 'Funds', data: inc.map(i => ({ x: c.sig[i] * 100, y: c.mu[i] * 100 })), backgroundColor: inc.map(i => COLORS[i % COLORS.length]), pointRadius: 6, pointHoverRadius: 8, _labels: inc.map(i => c.funds[i].code), order: 2 }); }
-    ds.push({ type: 'scatter', label: 'Your mix', data: [{ x: c.pVol * 100, y: c.pRet * 100 }], backgroundColor: '#fffdf8', borderColor: '#23261f', borderWidth: 3, pointRadius: 9, pointHoverRadius: 10, _labels: ['Your mix'], _pri: 3, order: 1 });
-    if (proposal) ds.push({ type: 'scatter', label: 'Suggested mix', data: [{ x: proposal.vol * 100, y: proposal.ret * 100 }], backgroundColor: '#b4572a', borderColor: '#fffdf8', borderWidth: 2, pointRadius: 8, pointStyle: 'rectRot', _labels: ['Suggested'], _labelColor: '#b4572a', _pri: 2, order: 0 });
+    { const inc = subset(c).inc; ds.push({ type: 'scatter', label: 'Funds', data: inc.map(i => ({ x: c.sig[i] * 100, y: c.mu[i] * 100 })), backgroundColor: inc.map(i => c.col[i]), pointRadius: 6, pointHoverRadius: 8, _labels: inc.map(i => c.funds[i].code), order: 2 }); }
+    ds.push({ type: 'scatter', label: 'Your mix', data: [{ x: c.pVol * 100, y: c.pRet * 100 }], backgroundColor: '#FFFBF2', borderColor: '#222222', borderWidth: 3, pointRadius: 9, pointHoverRadius: 10, _labels: ['Your mix'], _pri: 3, order: 1 });
+    if (base && base.excl.length < base.ids.length) ds.push({ type: 'scatter', label: 'With all funds on', data: [{ x: base.pVol * 100, y: base.pRet * 100 }], backgroundColor: 'rgba(0,0,0,0)', borderColor: '#777777', borderWidth: 2, borderDash: [3, 3], pointRadius: 8, _labels: ['All on'], _labelColor: '#555555', _pri: 2.5, order: 1.5 });
+    if (proposal) ds.push({ type: 'scatter', label: 'Suggested mix', data: [{ x: proposal.vol * 100, y: proposal.ret * 100 }], backgroundColor: '#D1603D', borderColor: '#222222', borderWidth: 1.5, pointRadius: 8, pointStyle: 'rectRot', _labels: ['Suggested'], _labelColor: '#A8401F', _pri: 2, order: 0 });
     const allX = ds.flatMap(d => d.data.map(p => p.x)), allY = ds.flatMap(d => d.data.map(p => p.y));
     const pad = (a, b) => Math.max(0.5, (b - a) * 0.12);
     const xmin = Math.max(0, Math.floor(Math.min(...allX) - pad(Math.min(...allX), Math.max(...allX)))), xmax = Math.ceil(Math.max(...allX) + pad(Math.min(...allX), Math.max(...allX)) * 2);
@@ -430,7 +465,7 @@
   }
   function heatColor(v) {
     // -1..1 → green (low) to cream (0.5) to terracotta (1)
-    const lo = [191, 216, 200], mid = [246, 240, 225], hi = [214, 128, 96];
+    const lo = [170, 222, 160], mid = [253, 246, 228], hi = [242, 150, 122];
     const t = Math.max(-1, Math.min(1, v)); let a, b, k;
     if (t <= 0.5) { a = lo; b = mid; k = (t + 1) / 1.5; } else { a = mid; b = hi; k = (t - 0.5) / 0.5; }
     const c = a.map((x, i) => Math.round(x + (b[i] - x) * k)); return `rgb(${c.join(',')})`;
@@ -459,10 +494,10 @@
       const cal = Object.entries(f.cal || {}).filter(([, v]) => v != null).sort();
       const bars = (arr) => arr && arr.length ? `<div class="bars">${arr.slice(0, 6).map(([nm, v]) => `<div class="bar-row"><span class="lbl" title="${esc(nm)}">${esc(nm)}</span><span class="v">${fmtPct(+v, 1)}</span><span class="track"><i style="width:${Math.max(0, Math.min(100, +v))}%"></i></span></div>`).join('')}</div>` : '<p class="small muted">Not reported.</p>';
       const hv = c.vols[i];
-      return `<details class="fcard" data-id="${esc(f.id)}" id="card-${i}" ${open.has(f.id) ? 'open' : ''}>
-        <summary><span class="stripe" style="background:${COLORS[i % COLORS.length]}"></span>
+      return `<details class="fcard${isOn(f.id) ? '' : ' is-off'}" data-id="${esc(f.id)}" id="card-${i}" ${open.has(f.id) ? 'open' : ''}>
+        <summary><span class="stripe" style="background:${c.col[i]}"></span>
           <div style="min-width:0"><div class="fc-code">${esc(f.code)}</div><div class="fc-name">${esc(f.name_en || '')}</div>${f.name_th ? `<div class="fc-name" lang="th">${esc(f.name_th)}</div>` : ''}
-            <div class="fc-badges">${riskBadge(f.risk)}${f.type ? `<span class="badge">${esc(f.type)}</span>` : ''}${f.region ? `<span class="badge">${esc(f.region)}</span>` : ''}${f.tax ? `<span class="badge tax">${esc(f.tax)}</span>` : ''}${f.amc ? `<span class="badge">${esc(f.amc)}</span>` : ''}</div></div>
+            <div class="fc-badges">${isOn(f.id) ? '' : '<span class="badge off">Switched off</span>'}${riskBadge(f.risk)}${f.type ? `<span class="badge">${esc(f.type)}</span>` : ''}${f.region ? `<span class="badge">${esc(f.region)}</span>` : ''}${f.tax ? `<span class="badge tax">${esc(f.tax)}</span>` : ''}${f.amc ? `<span class="badge">${esc(f.amc)}</span>` : ''}</div></div>
           <svg class="fc-chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
           <div class="fc-quick"><div>Return used<b class="${cls(c.mu[i])}">${c.rets[i].v == null ? '—' : fmtPct(c.mu[i] * 100, 1)}</b></div><div>Volatility<b>${hv.v == null ? '—' : fmtPct(hv.v * 100, 1)}</b></div><div>Fee (TER)<b>${fee.ter != null ? fmtPct(fee.ter, 2) : '—'}</b></div></div>
         </summary>
@@ -527,20 +562,22 @@
       </tbody></table>
       <div class="prop-actions">${better ? '<button class="btn btn-primary btn-sm" id="prop-apply" type="button">Apply these weights</button>' : ''}<button class="btn btn-sm" id="prop-dismiss" type="button">Dismiss</button></div>
       <label class="prop-opts"><input type="checkbox" id="prop-cap" ${state.cap ? 'checked' : ''} ${c.ids.length < 3 ? 'disabled' : ''}> Keep every fund at 40% or less${c.ids.length < 3 ? ' (needs 3+ funds)' : ''}</label>
+      ${state.funds.length > c.ids.length ? '<p class="small" style="margin-top:var(--space-2)">Only the funds that are switched on are included. Switched-off funds keep their weights; Apply shares out what the switched-on funds currently hold.</p>' : ''}
       <p class="small" style="margin-top:var(--space-2)">This is maths on past prices, not a recommendation. Past relationships between funds can change. Nothing changes unless you press Apply.</p>`;
   }
 
   /* ---------------- persistence ---------------- */
-  function planObj() { return { v: 1, a: state.amount, s: state.src, c: state.cap ? 1 : 0, f: state.funds.map(id => [id, state.w[id] || 0]), n: state.notes, t: state.touched ? 1 : 0 }; }
+  function planObj() { return { v: 1, a: state.amount, s: state.src, c: state.cap ? 1 : 0, f: state.funds.map(id => [id, state.w[id] || 0]), n: state.notes, t: state.touched ? 1 : 0, ...(state.funds.some(id => !isOn(id)) ? { o: state.funds.filter(id => !isOn(id)) } : {}) }; }
   function applyPlan(p) {
     if (!p || !Array.isArray(p.f)) return false;
-    state.funds = []; state.w = {};
+    state.funds = []; state.w = {}; state.off = {};
+    const offIn = new Set(Array.isArray(p.o) ? p.o.map(String) : []);
     const unknown = [];
     for (const [id, w] of p.f.slice(0, MAX_FUNDS)) {
       let f = BYID.get(id) || BYCODE.get(String(id).toUpperCase());
       if (!f) { unknown.push(id); continue; }
       if (state.funds.includes(f.id)) continue;
-      state.funds.push(f.id); state.w[f.id] = Math.max(0, Math.min(100, +w || 0));
+      state.funds.push(f.id); state.w[f.id] = Math.max(0, Math.min(100, +w || 0)); if (offIn.has(String(id)) || offIn.has(f.id)) state.off[f.id] = true;
     }
     if (p.a != null && isFinite(+p.a)) state.amount = Math.max(0, +p.a);
     if (p.s && ['h3', 'f1', 'f3', 'f5'].includes(p.s)) state.src = p.s;
@@ -559,17 +596,22 @@
   /* ---------------- CSV ---------------- */
   function csvCell(v) { if (v == null) return ''; const s = String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function exportCSV() {
-    const c = lastCalc; if (!c) { toast('Add a fund first.'); return; }
+    const c = lastCalc, A0 = lastAll; if (!A0) { toast('Add a fund first.'); return; }
+    if (!c) { toast('All funds are switched off. Turn at least one on first.'); return; }
+    const offIds = state.funds.filter(id => !isOn(id));
     const today = new Date().toISOString().slice(0, 10); const rows = [];
     rows.push(['Fund Lab investment plan']); rows.push(['Created', today]); rows.push(['Amount (THB)', Math.round(state.amount)]);
     rows.push(['Prices as of', INDEX.nav_as_of], ['Factsheets as of', INDEX.factsheet_as_of], ['Return basis', $('#ret-source').selectedOptions[0].textContent]);
     if (INDEX.mock) rows.push(['WARNING', 'Mock data used for testing']);
     rows.push([]);
-    rows.push(['Code', 'Name (English)', 'Name (Thai)', 'AMC', 'Type', 'Region', 'Risk level (1-8)', 'Tax', 'Weight %', 'Amount THB', 'Expected return % p.a.', 'Return basis', 'Volatility % p.a.', 'TER % p.a.', 'Yearly fee THB', 'Front-end fee %', 'Back-end fee %', 'Factsheet URL']);
-    c.funds.forEach((f, i) => { const fee = f.fees || {}; rows.push([f.code, f.name_en, f.name_th, f.amc, f.type, f.region, f.risk, f.tax, (c.wRaw[i] * 100).toFixed(2), Math.round(state.amount * c.wRaw[i]), c.rets[i].v == null ? '' : (c.mu[i] * 100).toFixed(2), c.rets[i].how, c.vols[i].v == null ? '' : (c.sig[i] * 100).toFixed(2), fee.ter, fee.ter != null ? Math.round(state.amount * c.wRaw[i] * fee.ter / 100) : '', fee.front, fee.back, f.factsheet_url]); });
-    rows.push([]); rows.push(['Portfolio metric', 'Value']);
+    if (offIds.length) rows.push(['Switched off', `${offIds.length} fund(s) excluded from the results; the others are scaled up to fill 100%`]);
+    rows.push(['Code', 'Status', 'Name (English)', 'Name (Thai)', 'AMC', 'Type', 'Region', 'Risk level (1-8)', 'Tax', 'Weight entered %', 'Weight used %', 'Amount THB', 'Expected return % p.a.', 'Return basis', 'Volatility % p.a.', 'TER % p.a.', 'Yearly fee THB', 'Front-end fee %', 'Back-end fee %', 'Factsheet URL']);
+    A0.funds.forEach((f, i) => { const fee = f.fees || {}; const k = c.ids.indexOf(A0.ids[i]); const wu = k < 0 ? 0 : c.wRaw[k]; rows.push([f.code, k < 0 ? 'Excluded (switched off)' : 'Included', f.name_en, f.name_th, f.amc, f.type, f.region, f.risk, f.tax, (+state.w[A0.ids[i]] || 0).toFixed(2), (wu * 100).toFixed(2), Math.round(state.amount * wu), A0.rets[i].v == null ? '' : (A0.mu[i] * 100).toFixed(2), A0.rets[i].how, A0.vols[i].v == null ? '' : (A0.sig[i] * 100).toFixed(2), fee.ter, fee.ter != null ? Math.round(state.amount * wu * fee.ter / 100) : '', fee.front, fee.back, f.factsheet_url]); });
+    rows.push([]); rows.push(offIds.length ? ['Portfolio metric', 'Value (switched-on funds)', 'With all funds on'] : ['Portfolio metric', 'Value']);
+    const mrow = rows.length;
     rows.push(['Expected return % p.a.', (c.pRet * 100).toFixed(2)], ['Volatility % p.a.', (c.pVol * 100).toFixed(2)], ['Return per unit of risk (Sharpe, rf 1.5%)', c.sharpe == null ? '' : c.sharpe.toFixed(2)], ['Max drawdown %', c.mdd ? (c.mdd.mdd * 100).toFixed(2) : ''], ['Max drawdown period', c.mdd ? M.iso(c.mdd.from) + ' to ' + M.iso(c.mdd.to) : ''], ['Weighted avg fund volatility %', (c.avgVol * 100).toFixed(2)], ['Diversification benefit % points', ((c.avgVol - c.pVol) * 100).toFixed(2)], ['Effective number of funds', c.enb.toFixed(2)], ['Weighted TER %', c.pTer == null ? '' : (c.pTer * 100).toFixed(3)], ['Fee drag THB per year', c.pTer == null ? '' : Math.round(state.amount * c.pTer)]);
     c.scen.forEach(s => rows.push([`Scenario: ${s.title} (${s.when}) %`, s.ok ? (s.r * 100).toFixed(2) : 'n/a – missing ' + s.missing.join(' ')]));
+    if (offIds.length) { const b = A0; const bv = [(b.pRet * 100).toFixed(2), (b.pVol * 100).toFixed(2), b.sharpe == null ? '' : b.sharpe.toFixed(2), b.mdd ? (b.mdd.mdd * 100).toFixed(2) : '', b.mdd ? M.iso(b.mdd.from) + ' to ' + M.iso(b.mdd.to) : '', (b.avgVol * 100).toFixed(2), ((b.avgVol - b.pVol) * 100).toFixed(2), b.enb.toFixed(2), b.pTer == null ? '' : (b.pTer * 100).toFixed(3), b.pTer == null ? '' : Math.round(state.amount * b.pTer)].concat(b.scen.map(s => s.ok ? (s.r * 100).toFixed(2) : 'n/a')); bv.forEach((v, j) => { if (rows[mrow + j]) rows[mrow + j].push(v); }); }
     rows.push([]); rows.push(['Notes', state.notes]); rows.push([]); rows.push(['Education only, not investment advice. Past performance does not guarantee future results. Data: SEC Thailand Open API.']);
     const csv = '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' }); const a = document.createElement('a');
@@ -581,23 +623,26 @@
   function buildPrint() {
     const c = lastCalc; const box = $('#print-plan');
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    if (!c) { box.innerHTML = '<h1>Fund Lab</h1><p>No funds in the plan yet.</p>'; return; }
+    if (!c) { box.innerHTML = `<h1>Fund Lab</h1><p>${lastAll ? 'All funds are switched off.' : 'No funds in the plan yet.'}</p>`; return; }
+    const offIds = state.funds.filter(id => !isOn(id)); const B = offIds.length ? lastAll : null;
+    const was = (v, fmt) => B && v(B) != null ? `<em class="pp-was">all funds on: ${fmt(v(B))}</em>` : '';
     let img = ''; try { if (charts.growth) img = charts.growth.toBase64Image('image/png', 1); } catch (e) { }
     const H = hintsFor(c).filter(h => !/Show a better mix/.test(h[1])).slice(0, 6);
     box.innerHTML = `
       <header class="pp-head"><div><div class="pp-brand">Fund Lab</div><h1>My investment plan</h1></div><div class="pp-meta">Prepared ${today}<br>Prices as of ${fmtDate(INDEX.nav_as_of)} · Factsheets as of ${fmtDate(INDEX.factsheet_as_of)}${INDEX.mock ? '<br><strong>MOCK DATA — for testing</strong>' : ''}</div></header>
-      <div class="pp-amount">Amount to invest: <strong>${fmtBaht(state.amount)}</strong> · ${c.ids.length} fund${c.ids.length > 1 ? 's' : ''}${Math.abs(c.tot - 100) >= 0.05 ? ` · weights entered total ${c.tot}% and are scaled to 100%` : ''}</div>
+      <div class="pp-amount">Amount to invest: <strong>${fmtBaht(state.amount)}</strong> · ${c.ids.length} fund${c.ids.length > 1 ? 's' : ''}${Math.abs(c.totAll - 100) >= 0.05 ? ` · weights entered total ${c.totAll}% and are scaled to 100%` : ''}</div>
+      ${offIds.length ? `<div class="pp-off"><strong>Switched off — excluded from this plan:</strong> ${offIds.map(id => `${esc((BYID.get(id) || { code: id }).code)} (weight entered ${fmtPct(+state.w[id] || 0, 1)})`).join(', ')}. The funds below are scaled up to fill 100%.</div>` : ''}
       <table class="pp-table"><thead><tr><th>Fund code</th><th>Name / company</th><th>Type</th><th>Risk</th><th class="r">Weight</th><th class="r">Amount</th><th class="r">Return p.a.</th><th class="r">Volatility</th><th class="r">Fee (TER)</th></tr></thead><tbody>
       ${c.funds.map((f, i) => `<tr><td><strong>${esc(f.code)}</strong></td><td>${esc(f.name_en || f.name_th || '')}<br><span class="pp-sub">${esc(f.amc || '')}${f.tax ? ' · ' + esc(f.tax) : ''}</span></td><td>${esc(f.type || '')}</td><td>${f.risk || '—'}</td><td class="r"><strong>${fmtPct(c.wRaw[i] * 100, 1)}</strong></td><td class="r">${fmtBaht(state.amount * c.wRaw[i])}</td><td class="r">${c.rets[i].v == null ? '—' : fmtPct(c.mu[i] * 100, 1)}</td><td class="r">${c.vols[i].v == null ? '—' : fmtPct(c.sig[i] * 100, 1)}</td><td class="r">${f.fees && f.fees.ter != null ? fmtPct(f.fees.ter, 2) : '—'}</td></tr>`).join('')}
       <tr class="pp-total"><td colspan="4">Total</td><td class="r">100%</td><td class="r">${fmtBaht(state.amount)}</td><td class="r">${fmtPct(c.pRet * 100, 1)}</td><td class="r">${fmtPct(c.pVol * 100, 1)}</td><td class="r">${c.pTer != null ? fmtPct(c.pTer * 100, 2) : '—'}</td></tr>
       </tbody></table>
       <div class="pp-metrics">
-        <div><span>Expected return</span><b>${fmtPct(c.pRet * 100, 1)} / yr</b><small>${esc($('#ret-source').selectedOptions[0].textContent)}</small></div>
-        <div><span>Risk (volatility)</span><b>±${fmtPct(c.pVol * 100, 1)} / yr</b><small>≈ ±${fmtBaht(state.amount * c.pVol)} in a typical year</small></div>
-        <div><span>Return per unit of risk</span><b>${fmtNum(c.sharpe, 2)}</b><small>Sharpe, 1.5% risk-free assumed</small></div>
-        <div><span>Worst past fall</span><b>${c.mdd ? fmtPct(c.mdd.mdd * 100, 1) : '—'}</b><small>${c.mdd ? `≈ ${fmtBaht(state.amount * c.mdd.mdd)}, ${fmtMonth(c.mdd.from)}–${fmtMonth(c.mdd.to)}` : ''}</small></div>
-        <div><span>Diversification benefit</span><b>${fmtPct((c.avgVol - c.pVol) * 100, 1)}</b><small>risk removed by mixing</small></div>
-        <div><span>Yearly fees</span><b>${c.pTer != null ? fmtPct(c.pTer * 100, 2) : '—'}</b><small>${c.pTer != null ? '≈ ' + fmtBaht(state.amount * c.pTer) + ' per year' : ''}</small></div>
+        <div><span>Expected return</span><b>${fmtPct(c.pRet * 100, 1)} / yr</b><small>${esc($('#ret-source').selectedOptions[0].textContent)}</small>${was(x => x.pRet, x => fmtPct(x * 100, 1))}</div>
+        <div><span>Risk (volatility)</span><b>±${fmtPct(c.pVol * 100, 1)} / yr</b><small>≈ ±${fmtBaht(state.amount * c.pVol)} in a typical year</small>${was(x => x.pVol, x => '±' + fmtPct(x * 100, 1))}</div>
+        <div><span>Return per unit of risk</span><b>${fmtNum(c.sharpe, 2)}</b><small>Sharpe, 1.5% risk-free assumed</small>${was(x => x.sharpe, x => fmtNum(x, 2))}</div>
+        <div><span>Worst past fall</span><b>${c.mdd ? fmtPct(c.mdd.mdd * 100, 1) : '—'}</b><small>${c.mdd ? `≈ ${fmtBaht(state.amount * c.mdd.mdd)}, ${fmtMonth(c.mdd.from)}–${fmtMonth(c.mdd.to)}` : ''}</small>${was(x => x.mdd ? x.mdd.mdd : null, x => fmtPct(x * 100, 1))}</div>
+        <div><span>Diversification benefit</span><b>${fmtPct((c.avgVol - c.pVol) * 100, 1)}</b><small>risk removed by mixing</small>${was(x => x.avgVol - x.pVol, x => fmtPct(x * 100, 1))}</div>
+        <div><span>Yearly fees</span><b>${c.pTer != null ? fmtPct(c.pTer * 100, 2) : '—'}</b><small>${c.pTer != null ? '≈ ' + fmtBaht(state.amount * c.pTer) + ' per year' : ''}</small>${was(x => x.pTer, x => fmtPct(x * 100, 2))}</div>
       </div>
       <div class="pp-two">
         ${img ? `<figure class="pp-fig"><figcaption>Growth of ฿100 (past, rebalanced)</figcaption><img src="${img}" alt="Growth of 100 baht chart"></figure>` : ''}
@@ -641,7 +686,12 @@
       let v = parseFloat(t.value); if (!isFinite(v)) v = 0; v = Math.max(0, Math.min(100, Math.round(v * 10) / 10));
       state.w[id] = v; state.touched = true; syncRow(id); updateTotals(); save(); scheduleRender();
     });
-    mix.addEventListener('change', e => { const t = e.target; if (t.dataset.wn) { syncRow(t.dataset.wn); t.value = state.w[t.dataset.wn] || 0; } });
+    mix.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.on) { const id = t.dataset.on; if (t.checked) delete state.off[id]; else state.off[id] = true; proposal = null; renderMix(); renderAll(); save(); const f = BYID.get(id); toast(`${f ? f.code : id} switched ${t.checked ? 'on' : 'off'}`); const el = $(`input[data-on="${CSS.escape(id)}"]`); if (el) el.focus(); return; }
+      if (t.dataset.wn) { syncRow(t.dataset.wn); t.value = state.w[t.dataset.wn] || 0; }
+    });
+    document.addEventListener('click', e => { if (e.target.closest('#btn-allon,[data-allon]')) { state.off = {}; proposal = null; renderMix(); renderAll(); save(); toast('All funds switched on'); } });
     mix.addEventListener('click', e => {
       const rm = e.target.closest('[data-remove]'); if (rm) { removeFund(rm.dataset.remove); return; }
       const g = e.target.closest('[data-goto]'); if (g) { const i = state.funds.indexOf(g.dataset.goto); const card = $('#card-' + i); if (card) { card.open = true; card.scrollIntoView({ behavior: 'smooth', block: 'start' }); card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1400); } }
@@ -657,7 +707,7 @@
     $('#show-fund-lines').addEventListener('change', e => { state.lines = e.target.checked; if (lastCalc) renderGrowth(lastCalc); });
     $('#btn-better').addEventListener('click', makeProposal);
     $('#proposal').addEventListener('click', e => {
-      if (e.target.id === 'prop-apply' && proposal) { proposal.ids.forEach((id, i) => state.w[id] = proposal.pct[i]); state.touched = true; proposal = null; state.funds.forEach(syncRow); renderAll(); save(); toast('Suggested weights applied. You can still change them.'); }
+      if (e.target.id === 'prop-apply' && proposal) { const share = state.funds.length > proposal.ids.length ? proposal.ids.reduce((s, id) => s + (+state.w[id] || 0), 0) / 100 : 1; proposal.ids.forEach((id, i) => state.w[id] = Math.round(proposal.pct[i] * share * 10) / 10); state.touched = true; proposal = null; state.funds.forEach(syncRow); renderAll(); save(); toast('Suggested weights applied. You can still change them.'); }
       if (e.target.id === 'prop-dismiss') { proposal = null; $('#proposal').hidden = true; if (lastCalc) renderScatter(lastCalc); }
     });
     $('#proposal').addEventListener('change', e => { if (e.target.id === 'prop-cap') { state.cap = e.target.checked; save(); if (lastCalc) { renderScatter(lastCalc); makeProposal(); } } });
@@ -666,7 +716,7 @@
     window.addEventListener('resize', closePop);
 
     $('#btn-csv').addEventListener('click', exportCSV);
-    $('#btn-print').addEventListener('click', () => { if (!lastCalc) { toast('Add a fund first.'); return; } buildPrint(); window.print(); });
+    $('#btn-print').addEventListener('click', () => { if (!lastCalc) { toast(lastAll ? 'All funds are switched off. Turn at least one on first.' : 'Add a fund first.'); return; } buildPrint(); window.print(); });
     window.addEventListener('beforeprint', buildPrint);
     $('#btn-share').addEventListener('click', () => {
       if (!state.funds.length) { toast('Add a fund first.'); return; }
@@ -691,5 +741,5 @@
     await Promise.all(state.funds.map(loadHist)); renderAll(); save();
   }
   init();
-  window.__fundlab = { state, calc: () => lastCalc, shareURL };
+  window.__fundlab = { state, calc: () => lastCalc, calcAll: () => lastAll, shareURL };
 })();
