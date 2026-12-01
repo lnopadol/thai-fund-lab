@@ -14,7 +14,7 @@
   /* ---------------- state ---------------- */
   let INDEX = null; let BYID = new Map(); let BYCODE = new Map();
   const HIST = new Map(); // id -> prepared hist | 'loading' | 'missing'
-  const state = { funds: [], w: {}, off: {}, amount: 100000, notes: '', src: 'h3', cap: true, touched: false, lines: false };
+  const state = { gName: null, funds: [], w: {}, off: {}, amount: 100000, notes: '', src: 'h3', cap: true, touched: false, lines: false };
   let lastCalc = null; let lastAll = null; let proposal = null;
   const isOn = id => !state.off[id];
   const onIds = () => state.funds.filter(isOn);
@@ -189,7 +189,7 @@
           <span class="mix-baht" data-baht="${esc(id)}">${on ? fmtBaht(state.amount * w / 100) : 'switched off'}</span>
         </div></div>`;
     }).join('');
-    updateTotals(); renderOffNote();
+    updateTotals(); renderOffNote(); if (window.FLGallery) window.FLGallery.renderOrigin();
   }
   function renderOffNote() {
     const box = $('#off-note'); const off = state.funds.filter(id => !isOn(id));
@@ -583,6 +583,7 @@
     if (p.s && ['h3', 'f1', 'f3', 'f5'].includes(p.s)) state.src = p.s;
     state.cap = p.c == null ? true : !!p.c; state.notes = typeof p.n === 'string' ? p.n.slice(0, 1500) : '';
     state.touched = p.t == null ? true : !!p.t;
+    state.gName = typeof p.g === 'string' ? p.g.slice(0, 40) : null;
     if (unknown.length) setTimeout(() => toast(`Couldn't find ${unknown.join(', ')} in the current fund list.`), 400);
     return true;
   }
@@ -590,7 +591,7 @@
   const b64dec = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
   function shareURL() { const u = new URL(location.href); u.hash = 'plan=' + b64enc(JSON.stringify(planObj())); return u.toString(); }
   function readHash() { const m = location.hash.match(/plan=([A-Za-z0-9_-]+)/); if (!m) return null; try { return JSON.parse(b64dec(m[1])); } catch (e) { return null; } }
-  let saveT; function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify(planObj())); } catch (e) { } }, 250); }
+  let saveT; function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...planObj(), ...(state.gName ? { g: state.gName } : {}) })); } catch (e) { } }, 250); }
   function loadSaved() { try { const s = localStorage.getItem(STORE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 
   /* ---------------- CSV ---------------- */
@@ -651,6 +652,35 @@
       ${H.length ? `<div class="pp-hints"><h2>Things to keep in mind</h2><ul>${H.map(h => `<li>${h[1]}</li>`).join('')}</ul></div>` : ''}
       <div class="pp-notes"><h2>My notes</h2><div class="pp-notes-box">${state.notes ? esc(state.notes).replace(/\n/g, '<br>') : '<span class="pp-sub">(No notes)</span>'}</div></div>
       <footer class="pp-foot">Education only — not investment advice. Past performance does not guarantee future results. Data from the SEC Thailand Open API; figures may be incomplete. Check each fund's factsheet and prospectus before investing. Fund codes: ${c.funds.map(f => esc(f.code)).join(', ')}.</footer>`;
+  }
+
+  /* ---------------- gallery helpers ---------------- */
+  const SRC_LABEL = { h3: 'Price history, last 3 years', f1: 'Factsheet, 1 year', f3: 'Factsheet, 3 years (per year)', f5: 'Factsheet, 5 years (per year)' };
+  const r4 = x => (x == null || !isFinite(x)) ? null : Math.round(x * 1e4) / 1e4;
+  function snapshot(c, all) {
+    if (!c) return null;
+    const off = (all ? all.ids : c.ids).filter(id => !c.ids.includes(id)).map(id => (BYID.get(id) || { code: id }).code);
+    return { v: 1, ret: r4(c.pRet), vol: r4(c.pVol), sharpe: c.sharpe == null ? null : Math.round(c.sharpe * 100) / 100, mdd: c.mdd ? r4(c.mdd.mdd) : null, div: r4(c.avgVol - c.pVol), ter: r4(c.pTer), n: c.ids.length, codes: c.funds.map(f => f.code), off, basis: SRC_LABEL[state.src] || state.src, src: state.src, asof: INDEX && INDEX.nav_as_of };
+  }
+  // compute metrics for any plan object without touching the builder
+  async function calcPlan(p) {
+    await readyP; if (!p || !Array.isArray(p.f)) return null;
+    const ids = []; const w = {}; const off = {}; const offIn = new Set(Array.isArray(p.o) ? p.o.map(String) : []);
+    for (const [id, x] of p.f.slice(0, MAX_FUNDS)) { const f = BYID.get(id) || BYCODE.get(String(id).toUpperCase()); if (!f || ids.includes(f.id)) continue; ids.push(f.id); w[f.id] = Math.max(0, Math.min(100, +x || 0)); if (offIn.has(String(id)) || offIn.has(f.id)) off[f.id] = true; }
+    if (!ids.length) return null;
+    await Promise.all(ids.map(loadHist));
+    const keep = { funds: state.funds, w: state.w, off: state.off, src: state.src };
+    try {
+      state.funds = ids; state.w = w; state.off = off; state.src = ['h3', 'f1', 'f3', 'f5'].includes(p.s) ? p.s : 'h3';
+      const on = ids.filter(id => !off[id]); const all = calc(ids); const c = on.length ? (on.length < ids.length ? calc(on) : all) : null;
+      return { c, all, snap: snapshot(c, all), ids, w, off };
+    } finally { Object.assign(state, keep); }
+  }
+  function loadPlan(p, notes, origin) {
+    if (!applyPlan(p)) return false;
+    state.notes = typeof notes === 'string' ? notes.slice(0, 1500) : ''; state.gName = origin || null; proposal = null;
+    syncInputs(); renderMix(); renderAll(); save(); Promise.all(state.funds.map(loadHist)).then(renderAll);
+    return true;
   }
 
   /* ---------------- popover ---------------- */
@@ -731,9 +761,10 @@
   function syncInputs() { $('#amount').value = nf0.format(state.amount); $('#notes').value = state.notes; $('#ret-source').value = state.src; }
 
   /* ---------------- init ---------------- */
+  let readyRes; const readyP = new Promise(r => readyRes = r);
   async function init() {
     chartDefaults(); bind(); renderMix(); renderAll();
-    const ok = await loadIndex(); if (!ok) return;
+    const ok = await loadIndex(); if (!ok) return; readyRes(true);
     const fromHash = readHash();
     if (fromHash && applyPlan(fromHash)) toast('Plan loaded from the shared link');
     else { const s = loadSaved(); if (s) applyPlan(s); }
@@ -741,5 +772,5 @@
     await Promise.all(state.funds.map(loadHist)); renderAll(); save();
   }
   init();
-  window.__fundlab = { state, calc: () => lastCalc, calcAll: () => lastAll, shareURL };
+  window.__fundlab = { state, calc: () => lastCalc, calcAll: () => lastAll, shareURL, planObj, snapshot: () => snapshot(lastCalc, lastAll), calcPlan, loadPlan, ready: () => readyP, fund: id => BYID.get(id) || BYCODE.get(String(id).toUpperCase()), riskBadge, esc, fmtPct, fmtNum, fmtDate, toast, save, renderMix, SRC_LABEL, colors: COLORS };
 })();

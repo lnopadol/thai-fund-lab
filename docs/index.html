@@ -22,7 +22,9 @@
         <span class="brand-tag">A practice pad for mixing Thai mutual funds</span>
       </div>
     </div>
-    <nav class="header-actions" aria-label="Export your plan">
+    <nav class="header-actions" aria-label="Gallery and export">
+      <a class="btn btn-ghost nav-gallery" id="nav-gallery" href="#gallery"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><b>Gallery</b></a>
+      <button class="btn btn-ghost" id="btn-publish" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 15V4m0 0L8 8m4-4l4 4M5 14v5h14v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Publish to gallery</span></button>
       <button class="btn btn-ghost" id="btn-share" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Share link</span></button>
       <button class="btn btn-ghost" id="btn-csv" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSV</span></button>
       <button class="btn btn-primary" id="btn-print" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Save plan as PDF</span></button>
@@ -31,6 +33,7 @@
 </header>
 
 <main id="main">
+  <div id="builder-view">
   <section class="hero" aria-labelledby="intro-title"><div class="wrap"><div class="intro">
     <h1 id="intro-title">Build a mix of funds, and see what it does to your risk.</h1>
     <p class="lede">Type the codes of funds you are considering, decide how much goes into each, and Fund Lab shows how the whole mix behaves. The goal is simple: <strong>more return for each unit of risk</strong> — usually by spreading money across funds that don't move together, and by keeping fees low.</p>
@@ -81,6 +84,7 @@
           <span class="amount-label">Amount to invest <button class="info" type="button" data-info="amount" aria-label="About the amount">i</button></span>
           <span class="amount-input"><span aria-hidden="true">฿</span><input id="amount" type="text" inputmode="numeric" value="100,000" aria-label="Amount to invest in Thai baht"></span>
         </label>
+        <div id="gallery-origin" class="gallery-origin" hidden></div>
         <div id="mix-list" class="mix-list"></div>
         <div id="off-note" class="off-note" role="status" aria-live="polite" hidden></div>
         <div class="total-row" id="total-row">
@@ -157,13 +161,42 @@
       </section>
     </div>
   </div></div>
+  </div>
+
+  <div id="gallery-view" hidden>
+    <section class="hero hero-gal" aria-labelledby="gal-title"><div class="wrap"><div class="intro">
+      <h1 id="gal-title">Plan gallery</h1>
+      <p class="lede">See how other beginners mixed their funds. Copy one to try your own version.</p>
+      <p class="data-badge">Plans are shared by visitors for learning. They are not recommendations, and the numbers are past results.</p>
+      <p style="margin-top:var(--space-4)"><a class="btn" href="#" id="gal-back">← Back to my builder</a></p>
+    </div></div></section>
+    <div class="wrap"><div class="gal-layout">
+      <section class="panel" id="gal-list-panel" aria-labelledby="gal-list-title">
+        <div class="panel-head"><h2 id="gal-list-title">Shared plans</h2><button class="btn btn-sm" id="gal-refresh" type="button">Refresh</button></div>
+        <div class="gal-controls">
+          <label class="field-inline gal-q"><span>Search</span><input id="gal-q" type="search" placeholder="Plan name" autocomplete="off" aria-label="Search plans by name"></label>
+          <label class="field-inline"><span>Sort by</span>
+            <select id="gal-sort"><option value="new">Newest</option><option value="sharpe">Best return per unit of risk</option><option value="risk">Lowest risk</option><option value="ret">Highest return</option></select>
+          </label>
+        </div>
+        <p class="gal-status" id="gal-status" role="status" aria-live="polite"></p>
+        <div class="gal-table-wrap"><table class="gal-table" id="gal-table" hidden>
+          <thead><tr><th scope="col">Plan</th><th scope="col">Date</th><th scope="col" class="r">Funds</th><th scope="col" class="r">Return</th><th scope="col" class="r">Risk</th><th scope="col" class="r">Return / risk</th><th scope="col" class="r">Worst fall</th></tr></thead>
+          <tbody id="gal-rows"></tbody>
+        </table></div>
+        <div class="gal-admin-tools" id="gal-admin-tools" hidden></div>
+        <p class="gal-admin"><button type="button" class="linklike" id="gal-admin">Admin</button></p>
+      </section>
+      <section class="panel" id="gal-detail" aria-live="polite" hidden></section>
+    </div></div>
+  </div>
 </main>
 
 <footer class="site-footer">
   <div class="wrap">
     <p><strong>For learning only — this is not investment advice.</strong> Past performance does not guarantee future results. Fund Lab does not recommend any fund; a "better mix" is a mathematical example based on past data, which may not repeat. Read each fund's prospectus and consider talking to a licensed adviser before investing.</p>
     <p id="footer-asof">Data: SEC Thailand Open API.</p>
-    <p>Your plan is kept only in this browser (and in any link you choose to share). Nothing is sent to a server.</p>
+    <p>Your plan is kept only in this browser (and in any link you choose to share). Nothing is sent to a server unless you choose <b>Publish to gallery</b>, which makes that plan and its notes public.</p>
   </div>
 </footer>
 
@@ -172,6 +205,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <div id="popover" class="popover" role="dialog" aria-modal="false" hidden><div class="popover-body" id="popover-body"></div><button class="popover-close" type="button" aria-label="Close explanation">×</button></div>
+<div id="gl-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="gl-title" hidden><div class="modal-card" id="gl-card"></div></div>
 <div id="share-dialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden>
   <div class="modal-card">
     <h2 id="share-title">Share your plan</h2>
@@ -184,5 +218,6 @@
 <script src="assets/vendor/chart.umd.min.js"></script>
 <script src="assets/js/math.js"></script>
 <script src="assets/js/app.js"></script>
+<script src="assets/js/gallery.js"></script>
 </body>
 </html>
